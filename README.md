@@ -62,7 +62,7 @@ Choose one setup. Render alone has the fewest moving parts. All three use the sa
 | --- | --- | --- | --- |
 | Render | Static files served by Express | Node web service | [render.yaml](render.yaml) |
 | Vercel | Vite build | One Node function | [frontend/vercel.json](frontend/vercel.json) and [backend/vercel.js](backend/vercel.js) |
-| Vercel + Render | Vite build on Vercel | Render web service | Two origin variables described below |
+| Vercel + Render | Vite build on Vercel | Render web service | Set `VITE_API_URL` on Vercel |
 
 ### Database and environment
 
@@ -75,7 +75,7 @@ On MongoDB Atlas, give the database user read/write access to `hissahop` and all
 | `DEMO_PASSWORD` | Backend | Optional shared access code. Leave blank for one-click demo login. |
 | `PORT` | Express | Defaults to 4000 locally. Render supplies its own port. |
 | `VITE_API_URL` | React build | Only for separate hosting. Use the Render origin without `/api`. This value is public. |
-| `CLIENT_ORIGIN` | Express | Only for separate hosting. Use the exact Vercel origin, including `https://`. |
+| `CLIENT_ORIGIN` | Express | Optional. Blank, unset or `*` allows all browser origins. To restrict CORS, enter one exact origin such as `https://example.vercel.app`. |
 
 To generate a signing key locally, run `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and save the output only in the backend's secret settings.
 
@@ -97,9 +97,9 @@ For manual setup use a Node web service, build command `npm ci --include=dev && 
 
 1. Set up Render as above. Copy its HTTPS origin.
 2. Use the Vercel root and build settings from step 1 above. Set `VITE_API_URL` to the Render origin and deploy. The browser contacts Render directly. Keep the database URI and signing key on Render only.
-3. On Render, set `CLIENT_ORIGIN` to the Vercel production origin. Restart the service after saving. When changing `VITE_API_URL`, rebuild the frontend.
+3. The API accepts requests from any browser origin by default, including Vercel previews and localhost. If Render already has a specific `CLIENT_ORIGIN`, replace it with `*` and redeploy. Rebuild the frontend whenever you change `VITE_API_URL`.
 
-**Verify the deployment.** Open `/api/health` on the backend and look for `{"status":"ok"}`. Open the frontend, sign in as Atulya, and reload after creating a group. If a separate frontend cannot sign in, check that both origins match the live URLs without paths. A new preview domain has a different origin.
+**Verify the deployment.** Open `/api/health` on the backend and look for `{"status":"ok"}`. Open the frontend, sign in as Atulya, and reload after creating a group. Check that `VITE_API_URL` points to the backend without a path. CORS does not change JWT checks, group permissions or the Atlas network access list.
 
 ## Implementation
 

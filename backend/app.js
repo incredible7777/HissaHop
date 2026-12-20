@@ -12,16 +12,14 @@ export function createApp(db) {
   Object.assign(app.locals, { User, Group, secret: process.env.JWT_SECRET || randomBytes(32) })
   const password = process.env.DEMO_PASSWORD
   app.disable('x-powered-by')
-  if (process.env.CLIENT_ORIGIN) {
-    const origin = new URL(process.env.CLIENT_ORIGIN).origin
-    api.use(
-      cors({
-        origin: [origin],
-        methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-        allowedHeaders: ['Authorization', 'Content-Type', 'If-Match'],
-      }),
-    )
-  }
+  const origin = process.env.CLIENT_ORIGIN?.trim() || '*'
+  api.use(
+    cors({
+      origin: origin === '*' ? '*' : [new URL(origin).origin],
+      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      allowedHeaders: ['Authorization', 'Content-Type', 'If-Match'],
+    }),
+  )
   api.use(express.json({ limit: '16kb' }))
   api.use((req, res, next) => {
     res.set('Cache-Control', 'no-store')

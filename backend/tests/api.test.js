@@ -5,6 +5,38 @@ import { once } from 'node:events'
 import { connect } from '../config/db.js'
 import { createApp } from '../app.js'
 
+test('any browser origin works by default and with CLIENT_ORIGIN=*', async (t) => {
+  const original = process.env.CLIENT_ORIGIN
+  t.after(() => {
+    if (original === undefined) delete process.env.CLIENT_ORIGIN
+    else process.env.CLIENT_ORIGIN = original
+  })
+  for (const setting of [undefined, '', '*']) {
+    if (setting === undefined) delete process.env.CLIENT_ORIGIN
+    else process.env.CLIENT_ORIGIN = setting
+    const server = createApp({ models: {} }).listen(0, '127.0.0.1')
+    t.after(() => server.close())
+    await once(server, 'listening')
+    const url = 'http://127.0.0.1:' + server.address().port + '/api/groups'
+    for (const origin of ['http://localhost:5173', 'https://preview.example']) {
+      const preflight = await fetch(url, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: origin,
+          'Access-Control-Request-Method': 'PATCH',
+          'Access-Control-Request-Headers': 'Authorization,Content-Type,If-Match',
+        },
+      })
+      assert.equal(preflight.status, 204)
+      assert.equal(preflight.headers.get('access-control-allow-origin'), '*')
+      assert.equal(preflight.headers.get('access-control-allow-credentials'), null)
+      const response = await fetch(url, { headers: { Origin: origin } })
+      assert.equal(response.status, 401)
+      assert.equal(response.headers.get('access-control-allow-origin'), '*')
+    }
+  }
+})
+
 test('authenticated group, expense and settlement lifecycle in MongoDB', async (t) => {
   const db = await connect('hissahop_test_' + randomUUID().replaceAll('-', ''))
   const origin = 'https://hissahop.example'
