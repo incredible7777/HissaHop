@@ -21,7 +21,7 @@ One npm workspace links the two packages. The expense preview imports the pure s
 
 ## Run locally
 
-Install Node.js 22.12 or newer and start MongoDB. The default connection is `mongodb://127.0.0.1:27017/hissahop`. For another database, copy `backend/.env.example` to `backend/.env` and set `MONGODB_URI` with a database name before seeding.
+Install Node.js 22.12 or newer and start MongoDB. The app uses the `hissahop` database on `mongodb://127.0.0.1:27017` by default. To use an existing local database, set `MONGODB_URI` in `backend/.env` to its full URI, including the database name.
 
 Clone the repository and start both services.
 
@@ -66,11 +66,11 @@ Choose one setup. Render alone has the fewest moving parts. All three use the sa
 
 ### Database and environment
 
-Use a dedicated demo database on a reachable MongoDB deployment such as Atlas. Create a database user with read/write access to that database, configure network access for your backend and include the database name in the connection URI. Keep credentials in the backend's environment settings. Never commit a local `.env` file.
+On MongoDB Atlas, give the database user read/write access to `hissahop` and allow network access from your backend. Set `MONGODB_URI` to the Atlas connection string with your credentials. The app selects `hissahop` on Atlas even if the URI names another database. The first seed creates the database and its collections. Keep credentials in the backend's environment settings. Never commit a local `.env` file.
 
 | Variable | Where | Value |
 | --- | --- | --- |
-| `MONGODB_URI` | Backend | Required on cloud hosts. Include the database path, for example `/hissahop` before any query string. |
+| `MONGODB_URI` | Backend | Required on cloud hosts. An Atlas URI such as `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority` needs no database path. |
 | `JWT_SECRET` | Backend | Private random signing key shared across restarts and function instances. Render's Blueprint generates one. |
 | `DEMO_PASSWORD` | Backend | Optional shared access code. Leave blank for one-click demo login. |
 | `PORT` | Express | Defaults to 4000 locally. Render supplies its own port. |
