@@ -1,6 +1,6 @@
 import { createApp } from './app.js'
 import { connect } from './config/db.js'
-import { seedDemo } from './demo.js'
+import { demoInitialized, seedDemo } from './demo.js'
 
 // Share one connection pool and one initialization promise per warm Vercel instance.
 let ready
@@ -11,7 +11,7 @@ async function initialize() {
   }
   const db = await connect()
   try {
-    if (!(await db.models.Group.exists({ _id: 'demo-hills' }))) {
+    if (!(await demoInitialized(db))) {
       await seedDemo(db)
     }
     return createApp(db)

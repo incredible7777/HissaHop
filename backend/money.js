@@ -15,7 +15,7 @@ export function balances(group) {
   const result = Object.fromEntries(group.memberIds.map((id) => [id, 0]))
   for (const expense of group.expenses) {
     result[expense.paidBy] += expense.amount
-    for (const share of split(expense.amount, group.memberIds)) {
+    for (const share of split(expense.amount, expense.participantIds ?? group.memberIds)) {
       result[share.userId] -= share.amount
     }
   }

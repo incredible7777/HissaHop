@@ -11,7 +11,6 @@ export const groupSchema = new Schema(
     cover: { type: String, enum: covers, default: 'coast', required: true },
     memberIds: {
       type: [{ type: String, ref: 'User' }],
-      immutable: true,
       validate: (ids) => ids.length >= 2 && new Set(ids).size === ids.length,
     },
     expenses: [expenseSchema],

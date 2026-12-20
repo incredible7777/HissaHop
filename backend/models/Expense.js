@@ -8,6 +8,12 @@ export const expenseSchema = new Schema(
     description: { type: String, required: true, trim: true, maxlength: 100 },
     amount: { type: Number, required: true, min: 100, max: 10000000, validate: Number.isSafeInteger },
     paidBy: { type: String, required: true, ref: 'User' },
+    // Older bills have no snapshot until the first membership change.
+    participantIds: {
+      type: [{ type: String, ref: 'User' }],
+      default: undefined,
+      validate: (ids) => ids.length >= 2 && new Set(ids).size === ids.length,
+    },
     createdAt: { type: Date, default: Date.now, immutable: true },
     editedAt: Date,
   },

@@ -39,7 +39,7 @@ To work on one side at a time, run `npm run dev` inside `frontend/` or `backend/
 
 For a single local server after installing and seeding, stop the dev command, run `npm run build`, then `npm start`. Visit [the built app](http://127.0.0.1:4000). Express serves both the UI and the API.
 
-The seed command creates three demo profiles, three sample groups, expenses and a membership index. Running it again preserves existing data.
+The seed command creates three demo profiles, three sample groups, expenses and a membership index. It records the initial setup so later runs preserve your changes and keep deleted groups deleted.
 
 ## Try it in two minutes
 
@@ -50,9 +50,15 @@ The seed command creates three demo profiles, three sample groups, expenses and 
 
 ### Correct a trip or bill
 
-Open a group and select **Edit group** to rename the trip or change its cover. Expand a bill in **Group activity** to see everyone's share. **Edit expense** changes the description, payer or amount and shows a split preview. **Delete** asks for confirmation before removing the expense for all members.
+Open a group and select **Edit group** to rename the trip, change its cover or add people. Under **Add members**, select any remaining profiles and choose **Save changes**. New members can see the history and start with a zero balance. Only future bills include them.
+
+For example, Atulya and Kabir split a ₹100.01 taxi ride into ₹50.01 and ₹50.00. Adding Riya leaves those shares intact. The next ₹300 bill splits three ways at ₹100 each. Each bill stores its participants in order. For older bills, the server saves that list just before the first membership change.
+
+Expand a bill in **Group activity** to see everyone's share. **Edit expense** changes the description, payer or amount and shows a split preview using the original participants. **Delete** asks for confirmation before removing the expense for all members.
 
 Any group member can make corrections. Saved payments stay in the ledger because money has already changed hands. If a settled bill is reduced or removed, the updated balances may show that someone needs a refund.
+
+**Delete a group.** Any group member can open **Edit group → Delete group**. The confirmation shows the bill and payment counts and warns about outstanding balances. Confirming permanently removes the group, expenses and payment records for everyone. Cancelling returns to the form with your unsaved changes intact.
 
 ## Deployment
 
@@ -130,13 +136,14 @@ All paths start with `/api`. Send JSON and include `Authorization: Bearer <token
 | GET | `/groups` | Signed-in user's groups, newest update first, with data for the activity feed |
 | POST | `/groups` | `{"name":"Goa Trip","memberIds":["kabir","riya"],"cover":"coast"}` |
 | GET | `/groups/:id` | Expenses newest first, shares, payments, signed balances and suggested transfers |
-| PATCH | `/groups/:id` | Change the name, cover or both, e.g. `{"name":"Goa weekend","cover":"coast"}` |
+| PATCH | `/groups/:id` | Update name, cover or add profiles, e.g. `{"name":"Goa weekend","cover":"coast","addMemberIds":["riya"]}`. Include only new member IDs. |
+| DELETE | `/groups/:id` | Permanently remove the group and its history. Returns the group ID and `deleted: true`. |
 | POST | `/groups/:id/expenses` | `{"description":"Dinner","amount":90000,"paidBy":"atulya"}` |
 | PATCH | `/groups/:id/expenses/:expenseId` | Change any of `description`, `amount` or `paidBy` |
 | DELETE | `/groups/:id/expenses/:expenseId` | Remove one expense and return the recalculated group |
 | POST | `/groups/:id/payments` | `{"from":"kabir","to":"atulya","amount":30000}` |
 
-Writes return the updated group with status 201 for creation and 200 for edits or deletions. The UI sends the displayed group revision in the `If-Match` header, for example `If-Match: "3"`. Invalid input returns 400 with a message. Missing or expired tokens return 401, non-members receive 403, missing groups or expenses return 404 and conflicting writes return 409. After a conflict, reload the page and review the updated balances before retrying.
+Group writes return status 201 for creation and 200 for edits or deletions. The UI sends the displayed group revision in the `If-Match` header, for example `If-Match: "3"`. Invalid input returns 400 with a message. Missing or expired tokens return 401, non-members receive 403, missing groups or expenses return 404 and conflicting writes return 409. After a conflict, reload the page and review the updated balances before retrying.
 
 ## Tests
 
@@ -152,6 +159,6 @@ API and browser tests use separate, randomly named databases on the configured M
 ## Assumptions and scope
 
 - This is a demo with selectable profiles. Anyone who can sign in can act as any of the three users and change shared data. Use sample expenses only. A shared password limits access without verifying individual identities. Locally, omitting `JWT_SECRET` generates a temporary key each time Express starts.
-- The creator is first in the group and must choose at least one other unique member. Membership is fixed so old splits always use the original participants. Valid expenses range from ₹1 to ₹1,00,000.
+- The creator is first in the group and must choose at least one other unique member. Members can add remaining profiles later. Removing individual members is unsupported. Valid expenses range from ₹1 to ₹1,00,000.
 - Any member can log an expense or record a payment for other members of the same group. Payments can start at one paisa and cannot exceed either party's outstanding balance. Positive balances mean money is owed to that member.
 - All mandatory features and all four bonus features are implemented. The app does not process real payments. For a public launch, the first changes would be individual authentication, payment confirmation by both parties and a separate paginated transaction collection to keep group documents small.

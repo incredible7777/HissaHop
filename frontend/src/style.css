@@ -636,6 +636,27 @@ summary::-webkit-details-marker {
 .deleteCopy {
   overflow-wrap: anywhere;
 }
+.groupFields {
+  margin: 0;
+}
+.groupFields[hidden] {
+  display: none;
+}
+dialog .memberHint {
+  margin: 0 0 6px;
+  font-weight: 450;
+}
+.deleteGroup {
+  color: #b03230;
+  width: 100%;
+  min-height: 41px;
+  margin-top: 12px;
+  font-size: 14px;
+  border-radius: 11px;
+}
+.deleteGroup:hover {
+  background: #fff0ee;
+}
 button.primary.danger {
   background: #bb352e;
   box-shadow: none;

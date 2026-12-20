@@ -39,17 +39,33 @@ const groups = [
   },
 ]
 
+const marker = { _id: 'demo-groups-v1' }
+
+export function demoInitialized(db) {
+  return db.collection('setup').findOne(marker)
+}
+
+export function markDemoInitialized(db) {
+  return db
+    .collection('setup')
+    .updateOne(marker, { $setOnInsert: { seededAt: new Date() } }, { upsert: true })
+}
+
 export async function seedDemo(db) {
   for (const user of users) {
     await db.models.User.updateOne({ _id: user._id }, { $setOnInsert: user }, { upsert: true })
   }
   await db.models.Group.init()
+  // Sample groups are initial data, not permanent records. Never restore a
+  // deleted trip during a Render restart or a Vercel cold start.
+  if (await demoInitialized(db)) return
   for (const { items, ...group } of groups) {
     const expenses = items.map(([description, amount, paidBy, hours], i) => ({
       id: group._id + '-' + i,
       description,
       amount,
       paidBy,
+      participantIds: [...group.memberIds],
       createdAt: new Date(Date.now() - hours * 3600000),
     }))
     await db.models.Group.updateOne(
@@ -66,4 +82,5 @@ export async function seedDemo(db) {
       { upsert: true },
     )
   }
+  await markDemoInitialized(db)
 }

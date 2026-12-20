@@ -74,7 +74,7 @@ function App() {
     return () => clearTimeout(timer)
   }, [notice])
 
-  async function save(body) {
+  async function save(type, body) {
     setBusy(true)
     try {
       const base = 'groups/' + group?.id
@@ -82,15 +82,19 @@ function App() {
       const [path, method, message] = {
         groups: ['groups', 'POST', 'Group created'],
         editGroup: [base, 'PATCH', 'Group updated'],
+        deleteGroup: [base, 'DELETE', 'Group deleted'],
         expenses: [base + '/expenses', 'POST', 'Expense added'],
         editExpense: [expensePath, 'PATCH', 'Expense updated'],
         deleteExpense: [expensePath, 'DELETE', 'Expense deleted'],
         payments: [base + '/payments', 'POST', 'Payment recorded'],
-      }[modal.type]
+      }[type]
       const updated = await api(path, session.token, body, method, group?.revision)
-      setGroups((old) => [updated, ...old.filter((g) => g.id !== updated.id)])
+      setGroups((old) => {
+        const others = old.filter((g) => g.id !== updated.id)
+        return type === 'deleteGroup' ? others : [updated, ...others]
+      })
       setModal(null)
-      location.hash = 'group/' + updated.id
+      location.hash = type === 'deleteGroup' ? 'groups' : 'group/' + updated.id
       setNotice(message)
     } catch (e) {
       if (e.status === 401) logout(e.message)

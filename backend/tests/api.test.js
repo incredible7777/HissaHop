@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { connect } from '../config/db.js'
 import { createApp } from '../app.js'
+import { seedDemo } from '../demo.js'
 
 test('any browser origin works by default and with CLIENT_ORIGIN=*', async (t) => {
   const original = process.env.CLIENT_ORIGIN
@@ -166,6 +167,77 @@ test('authenticated group, expense and settlement lifecycle in MongoDB', async (
       assert.equal(removed.expenses.length, 1)
       assert.equal(removed.expenses[0].description, 'Tea')
       assert.deepEqual(await request(path, 200, b), removed)
+    },
+  )
+  await t.test(
+    'adding members preserves old bills, rounding and recorded payments across edits',
+    async () => {
+      const first = await request('groups', 201, a, { name: 'Weekend', memberIds: ['b'] })
+      const trip = 'groups/' + first.id
+      const bill = await request(trip + '/expenses', 201, a, expense)
+      const before = await request(trip + '/payments', 201, b, { from: 'a', to: 'b', amount: 11 })
+      assert.deepEqual(before.balances, { a: -40, b: 40 })
+      await request(trip, 403, c, { addMemberIds: ['c'] }, 'PATCH')
+      await request(trip, 403, c, undefined, 'DELETE')
+      for (const addMemberIds of [[], ['b'], ['c', 'c'], ['missing'], ['c', 'missing'], 'c', [null]]) {
+        await request(trip, 400, a, { addMemberIds }, 'PATCH')
+      }
+      await request(trip, 409, a, { addMemberIds: ['c'] }, 'PATCH', bill.revision)
+      const added = await request(
+        trip,
+        200,
+        b,
+        { name: 'New name', cover: 'city', addMemberIds: ['c'] },
+        'PATCH',
+        before.revision,
+      )
+      assert.deepEqual(added.memberIds, ['a', 'b', 'c'])
+      assert.deepEqual(added.balances, { a: -40, b: 40, c: 0 })
+      assert.deepEqual(added.expenses, before.expenses)
+      assert.deepEqual(added.payments, before.payments)
+      assert.deepEqual(await request(trip, 200, c), added)
+      const oldPath = trip + '/expenses/' + bill.expenses[0].id
+      await request(oldPath, 400, a, { paidBy: 'c' }, 'PATCH')
+      const edit = await request(oldPath, 200, a, { amount: 103 }, 'PATCH')
+      assert.deepEqual(edit.expenses[0].shares, [
+        { userId: 'a', amount: 52 },
+        { userId: 'b', amount: 51 },
+      ])
+      const latest = await request(trip + '/expenses', 201, c, { ...expense, amount: 301, paidBy: 'c' })
+      assert.deepEqual(latest.expenses[0].participantIds, ['a', 'b', 'c'])
+      assert.deepEqual(latest.balances, { a: -142, b: -59, c: 201 })
+      await request(trip, 409, a, undefined, 'DELETE', before.revision)
+      assert.deepEqual(await request(trip, 200, c), latest)
+      assert.deepEqual(await request(trip, 200, a, undefined, 'DELETE', latest.revision), {
+        id: first.id,
+        deleted: true,
+      })
+      await request(trip, 404, b)
+      assert.deepEqual(await request('groups', 200, c), [])
+      assert.equal((await request('groups', 200, a)).length, 1)
+    },
+  )
+  await t.test(
+    'protect pre-upgrade expenses on first membership change and keep deleted demos deleted',
+    async () => {
+      await seedDemo(db)
+      const riya = await login('riya')
+      const home = 'groups/demo-home'
+      await db
+        .collection('groups')
+        .updateOne({ _id: 'demo-home' }, { $unset: { 'expenses.$[].participantIds': 1 } })
+      const before = await request(home, 200, riya)
+      const added = await request(home, 200, riya, { addMemberIds: ['kabir'] }, 'PATCH')
+      const current = await request(home, 200, await login('kabir'))
+      assert.deepEqual(current, added)
+      assert.deepEqual(current.expenses, before.expenses)
+      assert.deepEqual(current.balances, { ...before.balances, kabir: 0 })
+      const hills = await request('groups/demo-hills', 200, riya)
+      await db.collection('setup').deleteOne({ _id: 'demo-groups-v1' })
+      await request('groups/demo-hills', 200, riya, undefined, 'DELETE', hills.revision)
+      await seedDemo(db)
+      await request('groups/demo-hills', 404, riya)
+      assert.deepEqual(await request(home, 200, riya), current)
     },
   )
 })
