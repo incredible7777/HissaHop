@@ -1,6 +1,6 @@
-import { createApp } from '../server/app.js'
-import { connect } from '../server/db.js'
-import { seedDemo } from '../server/demo.js'
+import { createApp } from './app.js'
+import { connect } from './db.js'
+import { seedDemo } from './demo.js'
 
 // Share one connection pool and one initialization promise per warm Vercel instance.
 let ready

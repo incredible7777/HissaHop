@@ -3,7 +3,7 @@ import cors from 'cors'
 import jwt from 'jsonwebtoken'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { balances, split, suggestions } from '../shared/money.js'
+import { balances, split, suggestions } from './money.js'
 
 const covers = ['coast', 'city', 'hills']
 function label(value, max) {
@@ -171,7 +171,7 @@ export function createApp(db) {
   })
   api.use((req, res) => res.status(404).json({ message: 'Unknown API route.' }))
   app.use('/api', api)
-  const root = fileURLToPath(new URL('../dist/', import.meta.url))
+  const root = fileURLToPath(new URL('../frontend/dist/', import.meta.url))
   app.use(express.static(root))
   app.use((error, req, res, next) => {
     if (error.status === 400 || error.status === 413) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, X } from 'lucide-react'
-import { split } from '../shared/money.js'
+import { split } from '@hissahop/backend/money.js'
 import { money, paise } from './utils'
 import { Avatar } from './People'
 

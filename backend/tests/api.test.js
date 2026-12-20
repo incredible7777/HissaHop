@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { connect } from '../server/db.js'
-import { createApp } from '../server/app.js'
+import { connect } from '../db.js'
+import { createApp } from '../app.js'
 
 test('authenticated group, expense and settlement lifecycle in MongoDB', async (t) => {
   const { client } = await connect()

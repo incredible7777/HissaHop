@@ -4,35 +4,21 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "workspaces": ["frontend", "backend"],
   "engines": {
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "concurrently -k -n api,web \"node --watch server/index.js\" \"vite\"",
-    "build": "vite build",
-    "start": "node server/index.js",
-    "seed": "node server/seed.js",
-    "test": "node --test tests/*.test.js",
-    "test:ui": "npm run build && playwright test e2e",
-    "format": "prettier --write src server shared api tests e2e vite.config.js"
-  },
-  "dependencies": {
-    "@fontsource-variable/dm-sans": "^5.3.1",
-    "@fontsource-variable/manrope": "^5.3.2",
-    "cors": "^2.8.6",
-    "dotenv": "^17.4.2",
-    "express": "^5.3.0",
-    "jsonwebtoken": "^9.0.3",
-    "lucide-react": "^1.94.0",
-    "mongodb": "^7.10.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "dev": "concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w frontend",
+    "start": "npm start -w backend",
+    "seed": "npm run seed -w backend",
+    "test": "npm test -w backend",
+    "test:ui": "npm run test:ui -w frontend",
+    "format": "prettier --write frontend/src frontend/api frontend/e2e frontend/vite.config.js backend/*.js backend/tests"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1",
-    "@vitejs/plugin-react": "^5.2.0",
     "concurrently": "^9.2.5",
-    "prettier": "^3.10.3",
-    "vite": "^7.3.8"
+    "prettier": "^3.10.3"
   }
 }

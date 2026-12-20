@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { split, balances, suggestions } from '../shared/money.js'
+import { split, balances, suggestions } from '../money.js'
 
 const memberIds = ['a', 'b', 'c']
 test('the first member receives the extra paisa on ₹100', () => {

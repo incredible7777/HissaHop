@@ -6,13 +6,22 @@ HissaHop splits trip and household expenses among friends. Record who paid, see 
 
 [Local setup](#run-locally) · [Demo walkthrough](#try-it-in-two-minutes) · [Deployment](#deployment) · [API](#rest-api) · [Tests](#tests)
 
-![HissaHop dashboard with group balances and recent activity](docs/home.png)
+![HissaHop dashboard with group balances and recent activity](frontend/docs/home.png)
 
-[Sign-in screen](docs/login.png) · [Group balances and activity](docs/group.png)
+[Sign-in screen](frontend/docs/login.png) · [Group balances and activity](frontend/docs/group.png)
+
+## Project structure
+
+| Folder | Contents |
+| --- | --- |
+| [frontend/](frontend/) | React with Vite, components, styles, illustrations and browser tests |
+| [backend/](backend/) | Express API, MongoDB connection, demo data, split calculations and server tests |
+
+One npm workspace links the two packages. The expense preview imports the pure split function from [backend/money.js](backend/money.js). Database access and signing keys stay on the server.
 
 ## Run locally
 
-Install Node.js 22.12 or newer and start MongoDB. The default connection is `mongodb://127.0.0.1:27017/hissahop`. For another database, copy `.env.example` to `.env` and set `MONGODB_URI` with a database name before seeding.
+Install Node.js 22.12 or newer and start MongoDB. The default connection is `mongodb://127.0.0.1:27017/hissahop`. For another database, copy `backend/.env.example` to `backend/.env` and set `MONGODB_URI` with a database name before seeding.
 
 Clone the repository and start both services.
 
@@ -25,6 +34,8 @@ npm run dev
 ```
 
 Open [the React app](http://127.0.0.1:5173). The dev command starts Vite and Express together. Vite proxies `/api` to the Express port, which defaults to 4000.
+
+To work on one side at a time, run `npm run dev` inside `frontend/` or `backend/` after installing dependencies from the repository root. The browser needs the API running for sign-in.
 
 For a single local server after installing and seeding, stop the dev command, run `npm run build`, then `npm start`. Visit [the built app](http://127.0.0.1:4000). Express serves both the UI and the API.
 
@@ -44,7 +55,7 @@ Choose one setup. Render alone has the fewest moving parts. All three use the sa
 | Setup | React | Express | Configuration |
 | --- | --- | --- | --- |
 | Render | Static files served by Express | Node web service | [render.yaml](render.yaml) |
-| Vercel | Vite build | One Node function | [vercel.json](vercel.json) and [api/index.js](api/index.js) |
+| Vercel | Vite build | One Node function | [frontend/vercel.json](frontend/vercel.json) and [backend/vercel.js](backend/vercel.js) |
 | Vercel + Render | Vite build on Vercel | Render web service | Two origin variables described below |
 
 ### Database and environment
@@ -64,7 +75,7 @@ To generate a signing key locally, run `node -e "console.log(require('node:crypt
 
 ### Render
 
-1. Create a [Render Blueprint](https://render.com/docs/blueprint-spec) from this repository's `main` branch. Supply `MONGODB_URI` when prompted.
+1. Create a [Render Blueprint](https://render.com/docs/blueprint-spec) from this repository's `main` branch. Keep the repository root as the service directory and supply `MONGODB_URI` when prompted.
 2. The Blueprint installs dependencies, builds React, runs the repeatable seed command and starts Express. It uses the [web service port](https://render.com/docs/web-services#port-binding) and checks `/api/health`.
 3. Open the service URL. Leave both origin variables empty when the UI and API share this URL.
 
@@ -72,14 +83,14 @@ For manual setup use a Node web service, build command `npm ci --include=dev && 
 
 ### Vercel
 
-1. Import this repository into Vercel with the repository root as the project directory. Keep the Vite preset, build command `npm run build` and output directory `dist`.
+1. Import the repository into Vercel. Set **Root Directory** to `frontend`, choose **Vite** and enable [Include source files outside of the Root Directory](https://vercel.com/docs/monorepos/monorepo-faq) so Vercel can read the backend workspace. Use the default npm install step, `npm run build` and output directory `dist`.
 2. Set `MONGODB_URI` and `JWT_SECRET` in the target deployment environment. Leave `VITE_API_URL` empty.
 3. Deploy and open `/api/users`. The [Node function](https://vercel.com/docs/functions/runtimes/node-js) initializes the sample data on first use and reuses the database connection on subsequent requests to that instance.
 
 ### Vercel + Render
 
 1. Set up Render as above. Copy its HTTPS origin.
-2. Import the repository into Vercel. Set `VITE_API_URL` to the Render origin and deploy. The browser contacts Render directly. Keep the database URI and signing key on Render only.
+2. Use the Vercel root and build settings from step 1 above. Set `VITE_API_URL` to the Render origin and deploy. The browser contacts Render directly. Keep the database URI and signing key on Render only.
 3. On Render, set `CLIENT_ORIGIN` to the Vercel production origin. Restart the service after saving. When changing `VITE_API_URL`, rebuild the frontend.
 
 **Verify the deployment.** Open `/api/health` on the backend and look for `{"status":"ok"}`. Open the frontend, sign in as Atulya, and reload after creating a group. If a separate frontend cannot sign in, check that both origins match the live URLs without paths. A new preview domain has a different origin.
@@ -122,7 +133,7 @@ Group writes return the updated group with status 201. Invalid input returns 400
 
 | Command | Scope |
 | --- | --- |
-| `node --test tests/money.test.js` | Exact splits, rounding, repayment signs, zero-sum balances and suggested transfers |
+| `node --test backend/tests/money.test.js` | Exact splits, rounding, repayment signs, zero-sum balances and suggested transfers |
 | `npm test` | Money tests and an API lifecycle against MongoDB, including invalid requests and member-only access |
 | `npm run test:ui` | Production build and Playwright walkthroughs at 1440px and 390px, including partial and full settlement |
 | `npm run format` | Format application and test code with Prettier |

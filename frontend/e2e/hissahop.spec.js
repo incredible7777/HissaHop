@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { connect } from '../server/db.js'
-import { createApp } from '../server/app.js'
+import { connect } from '@hissahop/backend/db.js'
+import { createApp } from '@hissahop/backend/app.js'
 
 test.use({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
 for (const width of [1440, 390]) {

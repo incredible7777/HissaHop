@@ -1,5 +1,8 @@
-import 'dotenv/config'
+import { config } from 'dotenv'
+import { fileURLToPath } from 'node:url'
 import { MongoClient } from 'mongodb'
+
+config({ path: fileURLToPath(new URL('./.env', import.meta.url)), quiet: true })
 
 export async function connect() {
   if ((process.env.VERCEL || process.env.RENDER) && !process.env.MONGODB_URI) {
