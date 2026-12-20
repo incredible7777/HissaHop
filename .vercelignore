@@ -1,0 +1,8 @@
+.env
+.env.*
+*.zip
+tmp/
+docs/
+test-results/
+playwright-report/
+coverage/
