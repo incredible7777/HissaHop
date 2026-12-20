@@ -594,6 +594,55 @@ summary::-webkit-details-marker {
   width: max-content;
   color: var(--muted);
 }
+.editGroup,
+.expenseActions button {
+  color: #563bdb;
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  font-size: 14px;
+  gap: 7px;
+}
+.editGroup {
+  background: #efecff;
+}
+.editGroup:hover,
+.expenseActions button:hover {
+  background: #e6e1ff;
+}
+.expenseActions,
+.confirmActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.expenseActions {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+.expenseActions .remove {
+  color: #b03230;
+}
+.expenseActions .remove:hover {
+  background: #fff0ee;
+}
+.confirmActions {
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+.deleteCopy {
+  overflow-wrap: anywhere;
+}
+button.primary.danger {
+  background: #bb352e;
+  box-shadow: none;
+}
+button.primary.danger:enabled:hover {
+  background: #9e2621;
+}
 .back:hover {
   color: var(--primary);
 }
@@ -1027,6 +1076,9 @@ label.member {
   .entry > svg {
     display: none;
   }
+  summary.entry > svg {
+    display: block;
+  }
   .entry.payment {
     padding-right: 0;
   }
@@ -1040,6 +1092,9 @@ label.member {
   }
   .shareList {
     padding-inline: 46px 0;
+  }
+  .expenseActions {
+    margin-left: -46px;
   }
   .actions {
     width: 100%;

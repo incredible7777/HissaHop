@@ -14,6 +14,8 @@ import {
   Search,
   Check,
   ArrowRight,
+  Pencil,
+  Trash2,
 } from 'lucide-react'
 import { Avatar, Stack } from './People'
 import { dateLabel, signed, money, tone } from './utils'
@@ -32,7 +34,7 @@ function collect(groups) {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
-export function History({ groups, name, mode }) {
+export function History({ groups, name, mode, open }) {
   const [filter, setFilter] = useState('All')
   const [query, setQuery] = useState('')
   const recent = mode === 'recent'
@@ -99,6 +101,7 @@ export function History({ groups, name, mode }) {
                       : 'Paid by ' + name(paidBy)
                     : name(from) + ' paid ' + (name(to) === 'You' ? 'you' : name(to))}
                   {!detail && ' · ' + group.name}
+                  {item.editedAt && ' · Edited'}
                 </span>
               </div>
               <div className="entryAmt">
@@ -120,6 +123,16 @@ export function History({ groups, name, mode }) {
                     <b>{money(s.amount)}</b>
                   </div>
                 ))}
+                <div className="expenseActions">
+                  <button onClick={() => open('editExpense', { expense: item })}>
+                    <Pencil size={15} />
+                    Edit expense
+                  </button>
+                  <button className="remove" onClick={() => open('deleteExpense', { expense: item })}>
+                    <Trash2 size={15} />
+                    Delete
+                  </button>
+                </div>
               </div>
             </details>
           ) : detail ? (
@@ -236,10 +249,16 @@ export function Group({ group, name, open }) {
   const total = group.expenses.reduce((v, e) => v + e.amount, 0)
   return (
     <>
-      <a className="back" href="#groups">
-        <ArrowLeft size={17} />
-        All groups
-      </a>
+      <div className="between">
+        <a className="back" href="#groups">
+          <ArrowLeft size={17} />
+          All groups
+        </a>
+        <button className="editGroup" onClick={() => open('editGroup')}>
+          <Pencil size={15} />
+          Edit group
+        </button>
+      </div>
       <div className="groupHeader">
         <img src={'/' + group.cover + '.svg'} alt="" />
         <div className="grow">
@@ -279,7 +298,7 @@ export function Group({ group, name, open }) {
             <h2>Who pays whom</h2>
             {group.suggestions.length === 0 && <p>Everyone is settled up.</p>}
             {group.suggestions.map(({ from, to, amount }, index) => (
-              <button className="transfer" key={index} onClick={() => open('payments', index)}>
+              <button className="transfer" key={index} onClick={() => open('payments', { index })}>
                 <span>
                   <b>
                     {name(from).split(' ')[0]} <ArrowRight size={15} /> {name(to).split(' ')[0]}
@@ -293,7 +312,7 @@ export function Group({ group, name, open }) {
             ))}
           </div>
         </aside>
-        <History mode="detail" groups={[group]} name={name} />
+        <History mode="detail" groups={[group]} name={name} open={open} />
       </div>
     </>
   )

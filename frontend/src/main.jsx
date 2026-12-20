@@ -74,17 +74,24 @@ function App() {
     return () => clearTimeout(timer)
   }, [notice])
 
-  async function save(type, body) {
+  async function save(body) {
     setBusy(true)
     try {
-      const path = type === 'groups' ? type : 'groups/' + group.id + '/' + type
-      const updated = await api(path, session.token, body)
+      const base = 'groups/' + group?.id
+      const expensePath = base + '/expenses/' + modal.expense?.id
+      const [path, method, message] = {
+        groups: ['groups', 'POST', 'Group created'],
+        editGroup: [base, 'PATCH', 'Group updated'],
+        expenses: [base + '/expenses', 'POST', 'Expense added'],
+        editExpense: [expensePath, 'PATCH', 'Expense updated'],
+        deleteExpense: [expensePath, 'DELETE', 'Expense deleted'],
+        payments: [base + '/payments', 'POST', 'Payment recorded'],
+      }[modal.type]
+      const updated = await api(path, session.token, body, method, group?.revision)
       setGroups((old) => [updated, ...old.filter((g) => g.id !== updated.id)])
       setModal(null)
       location.hash = 'group/' + updated.id
-      setNotice(
-        { groups: 'Group created', expenses: 'Expense added', payments: 'Payment recorded' }[type],
-      )
+      setNotice(message)
     } catch (e) {
       if (e.status === 401) logout(e.message)
       else throw e
@@ -106,7 +113,7 @@ function App() {
         )}
       </div>
     )
-  const open = (type, index = 0) => setModal({ type, index })
+  const open = (type, options = {}) => setModal({ type, index: 0, ...options })
   return (
     <>
       <header>

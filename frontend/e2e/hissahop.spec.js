@@ -1,18 +1,17 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { connect } from '@hissahop/backend/db.js'
+import { connect } from '@hissahop/backend/config/db.js'
 import { createApp } from '@hissahop/backend/app.js'
 
 test.use({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
 for (const width of [1440, 390]) {
   test('complete shared trip at width ' + width, async ({ page }) => {
-    const { client } = await connect()
-    const db = client.db('hissahop_ui_' + randomUUID().replaceAll('-', ''))
+    const db = await connect('hissahop_ui_' + randomUUID().replaceAll('-', ''))
     const server = createApp(db).listen(0, '127.0.0.1')
     try {
       await once(server, 'listening')
-      await db.collection('users').insertMany([
+      await db.models.User.insertMany([
         { _id: 'atulya', name: 'Atulya' },
         { _id: 'kabir', name: 'Kabir Mehta' },
         { _id: 'riya', name: 'Riya Nair' },
@@ -40,10 +39,38 @@ for (const width of [1440, 390]) {
       await page.getByLabel('Riya Nair').check()
       await submit('Create group')
       await expect(page.getByRole('heading', { name: 'Three friends' })).toBeVisible()
+      await click('Edit group')
+      await page.getByLabel('Group name').fill('Goa weekend')
+      await page.getByRole('radio', { name: 'city' }).check({ force: true })
+      await submit('Save changes')
+      await expect(page.getByRole('heading', { name: 'Goa weekend' })).toBeVisible()
+      await expect(page.locator('.groupHeader img')).toHaveAttribute('src', '/city.svg')
       await click('Add expense')
       await page.getByLabel('Description').fill('Dinner')
       await page.getByLabel('Amount').fill('100')
       await expect(page.getByRole('dialog')).toContainText('₹33.34')
+      await submit('Add expense')
+      await expect(page.getByText('+₹66.66')).toBeVisible()
+      await page.getByText('Dinner', { exact: true }).click()
+      await click('Edit expense')
+      await page.getByLabel('Description').fill('Lunch')
+      await page.getByLabel('Amount').fill('300')
+      await page.getByLabel('Paid by').selectOption('kabir')
+      await submit('Save changes')
+      await expect(page.getByText('+₹200.00')).toBeVisible()
+      await page.reload()
+      await expect(page.getByRole('heading', { name: 'Goa weekend' })).toBeVisible()
+      await page.getByText('Lunch', { exact: true }).click()
+      await click('Delete')
+      await click('Cancel')
+      await expect(page.getByText('Lunch', { exact: true })).toBeVisible()
+      await click('Delete')
+      await submit('Delete expense')
+      await expect(page.getByText('Lunch', { exact: true })).toHaveCount(0)
+      await expect(page.getByText('Everyone is settled up.')).toBeVisible()
+      await click('Add expense')
+      await page.getByLabel('Description').fill('Dinner')
+      await page.getByLabel('Amount').fill('100')
       await submit('Add expense')
       await expect(page.getByText('+₹66.66')).toBeVisible()
       await fits()
@@ -75,7 +102,7 @@ for (const width of [1440, 390]) {
       try {
         await db.dropDatabase()
       } finally {
-        await client.close()
+        await db.close()
       }
     }
   })

@@ -15,7 +15,7 @@ HissaHop splits trip and household expenses among friends. Record who paid, see 
 | Folder | Contents |
 | --- | --- |
 | [frontend/](frontend/) | React with Vite, components, styles, illustrations and browser tests |
-| [backend/](backend/) | Express API, MongoDB connection, demo data, split calculations and server tests |
+| [backend/](backend/) | Express API, Mongoose models, demo data, split calculations and server tests |
 
 One npm workspace links the two packages. The expense preview imports the pure split function from [backend/money.js](backend/money.js). Database access and signing keys stay on the server.
 
@@ -47,6 +47,12 @@ The seed command creates three demo profiles, three sample groups, expenses and 
 2. Create a group with Kabir and Riya. Add **Dinner** for ₹100, paid by Atulya. Check the preview, then save. Expand the entry to check the shares. Atulya's balance is +₹66.66.
 3. Choose **Settle up**. Record ₹10.01 from Kabir to Atulya. Atulya's balance becomes +₹56.65. The expense total stays ₹100. Filter activity to **Payments** to see the repayment.
 4. Use the profile menu to sign out. Choose Kabir to see the same trip from his perspective. Flat 402 is visible only to Atulya and Riya.
+
+### Correct a trip or bill
+
+Open a group and select **Edit group** to rename the trip or change its cover. Expand a bill in **Group activity** to see everyone's share. **Edit expense** changes the description, payer or amount and shows a split preview. **Delete** asks for confirmation before removing the expense for all members.
+
+Any group member can make corrections. Saved payments stay in the ledger because money has already changed hands. If a settled bill is reduced or removed, the updated balances may show that someone needs a refund.
 
 ## Deployment
 
@@ -98,8 +104,8 @@ For manual setup use a Node web service, build command `npm ci --include=dev && 
 ## Implementation
 
 - **Frontend** — React with Vite, locally bundled fonts, Lucide icons and custom SVG covers. The app uses native dialogs, submission states, success confirmations, validation messages, search and activity filters.
-- **Backend** — Express with the MongoDB Node driver. JWTs expire after eight hours. The browser keeps the token in session storage. The server checks group membership on every group-specific request.
-- **Data** — Each group document contains a fixed member order and two arrays for expenses and payments. A revision counter guards each atomic append against changes between reading the group and writing to it.
+- **Backend** — Express with Mongoose. [Routes](backend/routes/groups.js) connect requests to the [group controller](backend/controllers/groups.js). [Middleware](backend/middleware/auth.js) verifies the eight-hour JWT and checks membership before access. The browser keeps the token in session storage.
+- **Data** — The [database configuration](backend/config/db.js) registers User and Group models. [Expense and Payment schemas](backend/models/) are embedded in each group so a single save can validate the changes and check the group revision. Existing string IDs, member order and transaction dates are preserved.
 - **Settlement suggestions** — Match the largest outstanding debtor with the largest creditor first. Transfer the smaller of the two outstanding amounts, then move past any cleared balance. Repeat until everyone is even. Partial payments work too. A payment records money already exchanged outside the app.
 
 ### How does an uneven split work, and why must it add up exactly?
@@ -124,10 +130,13 @@ All paths start with `/api`. Send JSON and include `Authorization: Bearer <token
 | GET | `/groups` | Signed-in user's groups, newest update first, with data for the activity feed |
 | POST | `/groups` | `{"name":"Goa Trip","memberIds":["kabir","riya"],"cover":"coast"}` |
 | GET | `/groups/:id` | Expenses newest first, shares, payments, signed balances and suggested transfers |
+| PATCH | `/groups/:id` | Change the name, cover or both, e.g. `{"name":"Goa weekend","cover":"coast"}` |
 | POST | `/groups/:id/expenses` | `{"description":"Dinner","amount":90000,"paidBy":"atulya"}` |
+| PATCH | `/groups/:id/expenses/:expenseId` | Change any of `description`, `amount` or `paidBy` |
+| DELETE | `/groups/:id/expenses/:expenseId` | Remove one expense and return the recalculated group |
 | POST | `/groups/:id/payments` | `{"from":"kabir","to":"atulya","amount":30000}` |
 
-Group writes return the updated group with status 201. Invalid input returns 400 with a message. Missing or expired tokens return 401, non-members receive 403, missing groups return 404 and conflicting writes return 409. After a conflict, reload the page and review the updated balances before retrying.
+Writes return the updated group with status 201 for creation and 200 for edits or deletions. The UI sends the displayed group revision in the `If-Match` header, for example `If-Match: "3"`. Invalid input returns 400 with a message. Missing or expired tokens return 401, non-members receive 403, missing groups or expenses return 404 and conflicting writes return 409. After a conflict, reload the page and review the updated balances before retrying.
 
 ## Tests
 
@@ -135,7 +144,7 @@ Group writes return the updated group with status 201. Invalid input returns 400
 | --- | --- |
 | `node --test backend/tests/money.test.js` | Exact splits, rounding, repayment signs, zero-sum balances and suggested transfers |
 | `npm test` | Money tests and an API lifecycle against MongoDB, including invalid requests and member-only access |
-| `npm run test:ui` | Production build and Playwright walkthroughs at 1440px and 390px, including partial and full settlement |
+| `npm run test:ui` | Production build and Playwright walkthroughs at 1440px and 390px, including edits, cancelled and confirmed deletions, and settlement |
 | `npm run format` | Format application and test code with Prettier |
 
 API and browser tests use separate, randomly named databases on the configured MongoDB server and remove those databases after the tests. Use a local test server with permission to create and drop test databases. The browser tests use installed Chrome by default. Set `BROWSER_CHANNEL=msedge` to use installed Edge.

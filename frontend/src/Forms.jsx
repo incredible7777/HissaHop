@@ -4,13 +4,19 @@ import { split } from '@hissahop/backend/money.js'
 import { money, paise } from './utils'
 import { Avatar } from './People'
 
-function NewGroup({ users, me }) {
-  const [cover, setCover] = useState('coast')
+function GroupFields({ users, me, group }) {
+  const [cover, setCover] = useState(group?.cover || 'coast')
   return (
     <>
       <label className="field">
         Group name
-        <input name="name" required maxLength={60} placeholder="e.g. Pondicherry weekend" />
+        <input
+          name="name"
+          defaultValue={group?.name}
+          required
+          maxLength={60}
+          placeholder="e.g. Pondicherry weekend"
+        />
       </label>
       <fieldset>
         <legend>Cover</legend>
@@ -35,23 +41,25 @@ function NewGroup({ users, me }) {
           ))}
         </div>
       </fieldset>
-      <fieldset>
-        <legend>Members</legend>
-        {users.map((u) => (
-          <label className="member" key={u.id}>
-            <Avatar id={u.id} size={32} />
-            {u.name}
-            {me === u.id && <small>You</small>}
-            <input
-              type="checkbox"
-              name="memberIds"
-              value={u.id}
-              defaultChecked={me === u.id}
-              disabled={me === u.id}
-            />
-          </label>
-        ))}
-      </fieldset>
+      {!group && (
+        <fieldset>
+          <legend>Members</legend>
+          {users.map((u) => (
+            <label className="member" key={u.id}>
+              <Avatar id={u.id} size={32} />
+              {u.name}
+              {me === u.id && <small>You</small>}
+              <input
+                type="checkbox"
+                name="memberIds"
+                value={u.id}
+                defaultChecked={me === u.id}
+                disabled={me === u.id}
+              />
+            </label>
+          ))}
+        </fieldset>
+      )}
     </>
   )
 }
@@ -73,19 +81,25 @@ function Amount({ value, onChange }) {
   )
 }
 
-function Expense({ group, name, me }) {
-  const [value, setValue] = useState('')
+function Expense({ group, name, me, expense }) {
+  const [value, setValue] = useState(expense ? (expense.amount / 100).toFixed(2) : '')
   const amount = paise(value)
   return (
     <>
       <label className="field">
         Description
-        <input required name="description" maxLength={100} placeholder="e.g. Dinner at the beach" />
+        <input
+          required
+          name="description"
+          defaultValue={expense?.description}
+          maxLength={100}
+          placeholder="e.g. Dinner at the beach"
+        />
       </label>
       <Amount value={value} onChange={setValue} />
       <label className="field">
         Paid by
-        <select name="paidBy" defaultValue={me}>
+        <select name="paidBy" defaultValue={expense?.paidBy || me}>
           {group.memberIds.map((id) => (
             <option value={id} key={id}>
               {name(id)}
@@ -156,8 +170,18 @@ export function Editor({ modal, group, name, users, me, busy, save, close }) {
       document.body.style.overflow = ''
     }
   }, [])
-  const { type } = modal
-  const title = { groups: 'Create group', expenses: 'Add expense', payments: 'Settle up' }[type]
+  const { type, expense } = modal
+  const deleting = type === 'deleteExpense'
+  const title = {
+    groups: 'Create group',
+    editGroup: 'Edit group',
+    expenses: 'Add expense',
+    editExpense: 'Edit expense',
+    deleteExpense: 'Delete expense',
+    payments: 'Settle up',
+  }[type]
+  const action =
+    type === 'payments' ? 'Record payment' : type.startsWith('edit') ? 'Save changes' : title
 
   async function submit(event) {
     event.preventDefault()
@@ -168,16 +192,18 @@ export function Editor({ modal, group, name, users, me, busy, save, close }) {
     if (type === 'groups') {
       body = { name: data.get('name'), memberIds: data.getAll('memberIds'), cover: data.get('cover') }
       if (!body.memberIds.length) return setError('Select at least one other person.')
-    } else if (type === 'expenses') {
+    } else if (type === 'editGroup') {
+      body = { name: data.get('name'), cover: data.get('cover') }
+    } else if (type === 'expenses' || type === 'editExpense') {
       body = { description: data.get('description'), amount, paidBy: data.get('paidBy') }
-    } else {
+    } else if (type === 'payments') {
       const suggestion = group.suggestions[Number(data.get('payment'))]
       if (!amount || amount > suggestion.amount)
         return setError('Enter a payment within the suggested amount.')
       body = { from: suggestion.from, to: suggestion.to, amount }
     }
     try {
-      await save(type, body)
+      await save(body)
     } catch (e) {
       setError(e.message)
     }
@@ -199,13 +225,36 @@ export function Editor({ modal, group, name, users, me, busy, save, close }) {
         </button>
       </div>
       <form onSubmit={submit}>
-        {type === 'groups' && <NewGroup users={users} me={me} />}
-        {type === 'expenses' && <Expense group={group} name={name} me={me} />}
+        {(type === 'groups' || type === 'editGroup') && (
+          <GroupFields users={users} me={me} group={group} />
+        )}
+        {(type === 'expenses' || type === 'editExpense') && (
+          <Expense group={group} name={name} me={me} expense={expense} />
+        )}
+        {deleting && (
+          <>
+            <p className="deleteCopy">
+              Remove <strong>{expense.description}</strong> ({money(expense.amount)}) from{' '}
+              <strong>{group.name}</strong> for everyone? This can’t be undone.
+            </p>
+            <p>Balances will update. Any repayments already recorded will stay in the group.</p>
+          </>
+        )}
+        {type === 'editExpense' && group.payments.length > 0 && (
+          <p>Balances will update. Recorded payments will stay unchanged.</p>
+        )}
         {type === 'payments' && <Payment group={group} name={name} initial={modal.index} />}
         {error && <p role="alert">{error}</p>}
-        <button className="primary wide" disabled={busy}>
-          {busy ? 'Saving…' : type === 'payments' ? 'Record payment' : title}
-        </button>
+        <div className={deleting ? 'confirmActions' : undefined}>
+          {deleting && (
+            <button type="button" className="secondary" disabled={busy} onClick={close}>
+              Cancel
+            </button>
+          )}
+          <button type="submit" className={deleting ? 'primary danger' : 'primary wide'} disabled={busy}>
+            {busy ? 'Saving…' : action}
+          </button>
+        </div>
       </form>
     </dialog>
   )

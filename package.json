@@ -15,7 +15,7 @@
     "seed": "npm run seed -w backend",
     "test": "npm test -w backend",
     "test:ui": "npm run test:ui -w frontend",
-    "format": "prettier --write frontend/src frontend/api frontend/e2e frontend/vite.config.js backend/*.js backend/tests"
+    "format": "prettier --write frontend/src frontend/api frontend/e2e frontend/vite.config.js \"backend/**/*.js\""
   },
   "devDependencies": {
     "concurrently": "^9.2.5",

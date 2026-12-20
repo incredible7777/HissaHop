@@ -41,9 +41,9 @@ const groups = [
 
 export async function seedDemo(db) {
   for (const user of users) {
-    await db.collection('users').updateOne({ _id: user._id }, { $setOnInsert: user }, { upsert: true })
+    await db.models.User.updateOne({ _id: user._id }, { $setOnInsert: user }, { upsert: true })
   }
-  await db.collection('groups').createIndex({ memberIds: 1, updatedAt: -1 })
+  await db.models.Group.init()
   for (const { items, ...group } of groups) {
     const expenses = items.map(([description, amount, paidBy, hours], i) => ({
       id: group._id + '-' + i,
@@ -52,7 +52,7 @@ export async function seedDemo(db) {
       paidBy,
       createdAt: new Date(Date.now() - hours * 3600000),
     }))
-    await db.collection('groups').updateOne(
+    await db.models.Group.updateOne(
       { _id: group._id },
       {
         $setOnInsert: {

@@ -2,12 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { connect } from '../db.js'
+import { connect } from '../config/db.js'
 import { createApp } from '../app.js'
 
 test('authenticated group, expense and settlement lifecycle in MongoDB', async (t) => {
-  const { client } = await connect()
-  const db = client.db('hissahop_test_' + randomUUID().replaceAll('-', ''))
+  const db = await connect('hissahop_test_' + randomUUID().replaceAll('-', ''))
   const origin = 'https://hissahop.example'
   process.env.CLIENT_ORIGIN = origin
   const server = createApp(db).listen(0, '127.0.0.1')
@@ -16,7 +15,7 @@ test('authenticated group, expense and settlement lifecycle in MongoDB', async (
     try {
       await db.dropDatabase()
     } finally {
-      await client.close()
+      await db.close()
     }
   })
   await once(server, 'listening')
@@ -28,18 +27,26 @@ test('authenticated group, expense and settlement lifecycle in MongoDB', async (
       method: 'OPTIONS',
       headers: {
         Origin: caller,
-        'Access-Control-Request-Method': 'POST',
-        'Access-Control-Request-Headers': 'Content-Type,Authorization',
+        'Access-Control-Request-Method': 'PATCH',
+        'Access-Control-Request-Headers': 'Content-Type,Authorization,If-Match',
       },
     })
     assert.equal(preflight.headers.get('access-control-allow-origin'), caller === origin ? origin : null)
+    if (caller === origin) {
+      assert.match(preflight.headers.get('access-control-allow-methods'), /PATCH,DELETE/)
+      assert.match(preflight.headers.get('access-control-allow-headers'), /If-Match/i)
+    }
   }
-  await db.collection('users').insertMany(['a', 'b', 'c'].map((id) => ({ _id: id, name: id })))
+  await db.models.User.insertMany(['a', 'b', 'c'].map((id) => ({ _id: id, name: id })))
 
-  async function request(path, status, token, body) {
+  async function request(path, status, token, body, method = body ? 'POST' : 'GET', revision) {
     const res = await fetch(base + path, {
-      method: body ? 'POST' : 'GET',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      method,
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        ...(revision !== undefined && { 'If-Match': '"' + revision + '"' }),
+      },
       body: JSON.stringify(body),
     })
     const data = await res.json()
@@ -80,4 +87,53 @@ test('authenticated group, expense and settlement lifecycle in MongoDB', async (
   await pay(201, { amount: payment.amount - 1 })
   await pay(400, {})
   assert.deepEqual((await request(path, 200, b)).balances, { a: 0, b: 0 })
+  await t.test(
+    'members can rename a trip and change its cover without changing the split order',
+    async () => {
+      await request(path, 403, c, { name: 'Blocked' }, 'PATCH')
+      for (const body of [{ name: '  ' }, { cover: 'bad' }, { memberIds: ['a', 'c'] }, {}]) {
+        await request(path, 400, b, body, 'PATCH')
+      }
+      const edit = await request(path, 200, b, { name: '  Manali  ', cover: 'hills' }, 'PATCH')
+      assert.equal(edit.name, 'Manali')
+      assert.equal(edit.cover, 'hills')
+      assert.deepEqual(edit.memberIds, ['a', 'b'])
+      assert.equal(edit.expenses.length, 2)
+    },
+  )
+  await t.test(
+    'expense corrections preserve IDs, dates and repayments and reject stale deletes',
+    async () => {
+      const taxi = updated.expenses[0]
+      const url = path + '/expenses/' + taxi.id
+      const patch = { description: 'Cab', paidBy: 'a', amount: 201 }
+      await request(url, 403, c, patch, 'PATCH')
+      await request(url, 403, c, undefined, 'DELETE')
+      await request(url + '-missing', 404, b, patch, 'PATCH')
+      await request(url + '-missing', 404, b, undefined, 'DELETE')
+      for (const invalid of [
+        { amount: 99 },
+        { paidBy: 'c' },
+        { amount: 100.5 },
+        { description: '' },
+        { id: 'new' },
+      ]) {
+        await request(url, 400, b, invalid, 'PATCH')
+      }
+      const before = await request(path, 200, a)
+      const after = await request(url, 200, b, patch, 'PATCH', before.revision)
+      assert.equal(after.expenses[0].id, taxi.id)
+      assert.equal(after.expenses[0].createdAt, taxi.createdAt)
+      assert.equal(after.expenses[0].description, 'Cab')
+      assert.deepEqual(after.balances, { a: 5000100, b: -5000100 })
+      await request(url, 409, a, undefined, 'DELETE', before.revision)
+      await request(url, 409, a, patch, 'PATCH', before.revision)
+      const removed = await request(url, 200, a, undefined, 'DELETE', after.revision)
+      assert.deepEqual(removed.balances, { a: 5000000, b: -5000000 })
+      assert.deepEqual(removed.payments, before.payments)
+      assert.equal(removed.expenses.length, 1)
+      assert.equal(removed.expenses[0].description, 'Tea')
+      assert.deepEqual(await request(path, 200, b), removed)
+    },
+  )
 })

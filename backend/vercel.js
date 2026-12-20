@@ -1,5 +1,5 @@
 import { createApp } from './app.js'
-import { connect } from './db.js'
+import { connect } from './config/db.js'
 import { seedDemo } from './demo.js'
 
 // Share one connection pool and one initialization promise per warm Vercel instance.
@@ -9,14 +9,14 @@ async function initialize() {
   if (!process.env.JWT_SECRET || !process.env.MONGODB_URI) {
     throw new Error('Set JWT_SECRET and MONGODB_URI on the Vercel backend.')
   }
-  const { client, db } = await connect()
+  const db = await connect()
   try {
-    if (!(await db.collection('groups').findOne({ _id: 'demo-hills' }, { projection: { _id: 1 } }))) {
+    if (!(await db.models.Group.exists({ _id: 'demo-hills' }))) {
       await seedDemo(db)
     }
     return createApp(db)
   } catch (error) {
-    await client.close()
+    await db.close()
     throw error
   }
 }

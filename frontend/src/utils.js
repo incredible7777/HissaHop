@@ -26,12 +26,13 @@ export function dateLabel(value) {
 
 const apiOrigin = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '')
 
-export async function api(path, token, body) {
+export async function api(path, token, body, method = body ? 'POST' : 'GET', revision) {
   const response = await fetch(apiOrigin + '/api/' + path, {
-    method: body ? 'POST' : 'GET',
+    method,
     headers: {
       ...(token && { Authorization: 'Bearer ' + token }),
       ...(body && { 'Content-Type': 'application/json' }),
+      ...(revision !== undefined && { 'If-Match': '"' + revision + '"' }),
     },
     body: JSON.stringify(body),
     // A sleeping demo service can take a while to start on the first request.
